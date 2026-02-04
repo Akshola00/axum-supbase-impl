@@ -1,42 +1,41 @@
 mod auth;
 mod routes;
+mod setup;
+mod types;
 use axum::{
+    Extension, Json, Router,
     routing::{get, post},
-    Router,
-    Extension,
-    Json,
 };
+use tokio::net::TcpListener;
 
-use crate::auth::Claims;
-
-async fn public_handler() -> &'static str {
-    "This is public!"
-}
-
-async fn protected_handler(Extension(claims): Extension<Claims>) -> Json<serde_json::Value> {
-    Json(serde_json::json!({
-        "message": "This is protected!",
-        "user_id": claims.sub,
-        "email": claims.email,
-    }))
-}
+use crate::{
+    routes::{AppState, router},
+    setup::{Db, Env},
+};
 
 #[tokio::main]
 async fn main() {
-    let state = AppState {
-        jwt_secret: std::env::var("SUPABASE_JWT_SECRET").expect("SUPABASE_JWT_SECRET must be set"),
+    dotenvy::dotenv().ok();
+
+    let env = Env::init();
+
+    println!("Initializing db");
+    let db = Db::new(&env).await.expect("Failed to initialize DB");
+
+    let config = AppState {
+        db: db.pool.clone(),
+        env,
     };
 
-    let app = Router::new()
-        .route("/public", get(public_handler))
-        .route("/protected", get(protected_handler))
-        .route_layer(axum::middleware::from_fn_with_state(
-            state.clone(),
-            auth_middleware,
-        ))
-        .route("/health", get(|| async { "OK" })) // outside protected routes
-        .with_state(state);
+    println!("Running Migrations");
+    db.run_migrations().await;
 
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+    let listener = TcpListener::bind("0.0.0.0:8080").await.unwrap();
+    println!("listening on {}", listener.local_addr().unwrap());
+
+    let router = router(config);
+
+    axum::serve(listener, router)
+        .await
+        .expect("Failed to start server")
 }

@@ -1,5 +1,5 @@
-use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
-use serde::{Deserialize, Serialize};
+use crate::routes::AppState;
+
 use axum::{
     extract::{Request, State},
     http::{HeaderMap, StatusCode},
@@ -7,26 +7,16 @@ use axum::{
     response::Response,
 };
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct Claims {
-    sub: String,
-    email: Option<String>,
-    exp: usize,
-    iat: usize,
-    role: Option<String>,
-}
+use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode};
+use serde::{Deserialize, Serialize};
 
-async fn verify_supabase_token(token: &str, jwt_secret: &str) -> Result<Claims, jsonwebtoken::errors::Error> {
-    let mut validation = Validation::new(Algorithm::HS256);
-    validation.validate_exp = true;
-    
-    let token_data = decode::<Claims>(
-        token,
-        &DecodingKey::from_secret(jwt_secret.as_bytes()),
-        &validation,
-    )?;
-    
-    Ok(token_data.claims)
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct Claims {
+    pub sub: String,
+    pub email: Option<String>,
+    pub exp: usize,
+    pub iat: usize,
+    pub role: Option<String>,
 }
 
 async fn auth_middleware(
@@ -44,7 +34,7 @@ async fn auth_middleware(
         .strip_prefix("Bearer ")
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    let claims = verify_supabase_token(token, &state.jwt_secret)
+    let claims = verify_supabase_token(token, &state.env.jwt_secret)
         .await
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
 
@@ -52,4 +42,20 @@ async fn auth_middleware(
     request.extensions_mut().insert(claims);
 
     Ok(next.run(request).await)
+}
+
+async fn verify_supabase_token(
+    token: &str,
+    jwt_secret: &str,
+) -> Result<Claims, jsonwebtoken::errors::Error> {
+    let mut validation = Validation::new(Algorithm::HS256);
+    validation.validate_exp = true;
+
+    let token_data = decode::<Claims>(
+        token,
+        &DecodingKey::from_secret(jwt_secret.as_bytes()),
+        &validation,
+    )?;
+
+    Ok(token_data.claims)
 }
