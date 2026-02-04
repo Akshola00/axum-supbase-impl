@@ -75,7 +75,7 @@ pub struct Env {
 
 impl Env {
     pub fn init() -> Env {
-        let database_url = std::env::var("DB_URL").expect("Database url must be set");
+        let database_url = std::env::var("DATABASE_URL").expect("Database url must be set");
         let jwt_secret = std::env::var("JWT_SECRET").expect("JWT_SECRET must be set");
 
         Env {

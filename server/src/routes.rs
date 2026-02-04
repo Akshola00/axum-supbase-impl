@@ -43,6 +43,7 @@ async fn health_check() -> &'static str {
     "This is public!"
 }
 
+#[axum::debug_handler]
 #[utoipa::path(
     get,
     path = "/profile/current",
@@ -60,7 +61,7 @@ async fn get_current_profile(
 ) -> Result<Json<GetProfileResponse>, StatusCode> {
     let profile_details = sqlx::query_as!(
         GetProfileResponse,
-        "SELECT id::text, email, name FROM users WHERE id = $1",
+        "SELECT id::text, email, name FROM profiles WHERE id = $1",
         user.sub
     )
     .fetch_one(&state.db)
