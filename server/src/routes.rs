@@ -8,6 +8,7 @@ use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
+use sqlx::types::Uuid;
 use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use utoipa_scalar::{Scalar, Servable};
@@ -59,10 +60,12 @@ async fn get_current_profile(
     State(state): State<AppState>,
     Extension(user): Extension<Claims>,
 ) -> Result<Json<GetProfileResponse>, StatusCode> {
+    let id = Uuid::from_slice(user.sub.as_bytes()).unwrap();
+    
     let profile_details = sqlx::query_as!(
         GetProfileResponse,
         "SELECT id::text, email, name FROM profiles WHERE id = $1",
-        user.sub
+        id
     )
     .fetch_one(&state.db)
     .await
