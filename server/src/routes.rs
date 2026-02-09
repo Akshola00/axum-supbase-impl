@@ -1,12 +1,14 @@
 use core::str;
 
 use crate::auth::Claims;
+use crate::auth::auth_middleware;
 use crate::setup::ApiDoc;
 use crate::setup::Env;
 use crate::types::GetProfileResponse;
 use axum::extract::{Path, State};
 use axum::http;
 use axum::http::HeaderValue;
+use axum::middleware;
 use axum::{Extension, Json};
 use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
@@ -56,6 +58,7 @@ pub fn router(state: AppState) -> Router {
         .routes(routes!(get_open_profile))
         .with_state(state)
         .layer(cors)
+        .layer(middleware::from_fn(auth_middleware))
         .fallback(|| async { (StatusCode::UNAUTHORIZED, "UNAUTHORIZED ORIGIN") })
         .split_for_parts();
 
