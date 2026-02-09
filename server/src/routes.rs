@@ -5,10 +5,13 @@ use crate::setup::ApiDoc;
 use crate::setup::Env;
 use crate::types::GetProfileResponse;
 use axum::extract::{Path, State};
+use axum::http;
+use axum::http::HeaderValue;
 use axum::{Extension, Json};
 use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
+use tower_http::cors::CorsLayer;
 use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use utoipa_scalar::{Scalar, Servable};
@@ -20,11 +23,39 @@ pub struct AppState {
 }
 
 pub fn router(state: AppState) -> Router {
+   let allowed_origins = [
+        "https://usestudly.com",
+        "https://www.usestudly.com",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://studly-test.vercel.app",
+        "http://localhost:3000",
+    ];
+
+    let cors = CorsLayer::new()
+        .allow_origin(
+            allowed_origins
+                .into_iter()
+                .map(|origin| HeaderValue::from_static(origin))
+                .collect::<Vec<_>>(),
+        )
+        .allow_methods([
+            http::Method::GET,
+            http::Method::POST,
+            http::Method::PUT,
+            http::Method::DELETE,
+            http::Method::OPTIONS,
+        ])
+        .allow_headers([http::header::AUTHORIZATION, http::header::CONTENT_TYPE])
+        .allow_credentials(true);
+
+
     let (router, api) = OpenApiRouter::with_openapi(ApiDoc::openapi())
         .routes(routes!(health_check))
         .routes(routes!(get_current_profile))
         .routes(routes!(get_open_profile))
         .with_state(state)
+        .layer(cors)
         .fallback(|| async { (StatusCode::UNAUTHORIZED, "UNAUTHORIZED ORIGIN") })
         .split_for_parts();
 
