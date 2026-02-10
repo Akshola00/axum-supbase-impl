@@ -19,7 +19,7 @@ pub struct Claims {
     pub role: Option<String>,
 }
 
-async fn auth_middleware(
+pub async fn auth_middleware(
     State(state): State<AppState>,
     headers: HeaderMap,
     mut request: Request,

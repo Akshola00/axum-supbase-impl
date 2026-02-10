@@ -1692,6 +1692,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "dotenvy",
+ "hyper 1.8.1",
  "jsonwebtoken",
  "reqwest",
  "serde",

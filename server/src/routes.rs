@@ -7,7 +7,7 @@ use crate::setup::Env;
 use crate::types::GetProfileResponse;
 use axum::extract::{Path, State};
 use axum::http;
-use axum::http::HeaderValue;
+
 use axum::middleware;
 use axum::{Extension, Json};
 use axum::{Router, http::StatusCode};
@@ -18,6 +18,9 @@ use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use utoipa_scalar::{Scalar, Servable};
 
+use tower_http::cors::{ Any};
+use hyper::header::HeaderValue;
+
 #[derive(Clone)]
 pub struct AppState {
     pub db: PgPool,
@@ -25,7 +28,7 @@ pub struct AppState {
 }
 
 pub fn router(state: AppState) -> Router {
-   let allowed_origins = [
+    let allowed_origins = [
         "https://usestudly.com",
         "https://www.usestudly.com",
         "http://localhost:5173",
@@ -56,9 +59,12 @@ pub fn router(state: AppState) -> Router {
         .routes(routes!(health_check))
         .routes(routes!(get_current_profile))
         .routes(routes!(get_open_profile))
-        .with_state(state)
+        .with_state(state.clone())
         .layer(cors)
-        .layer(middleware::from_fn(auth_middleware))
+        .route_layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+             auth_middleware,
+        ))
         .fallback(|| async { (StatusCode::UNAUTHORIZED, "UNAUTHORIZED ORIGIN") })
         .split_for_parts();
 
@@ -75,7 +81,8 @@ pub fn router(state: AppState) -> Router {
     )
 )]
 async fn health_check() -> &'static str {
-    "This is public!"
+    println!("Health check endpoint called");
+    return "This is public!";
 }
 
 #[axum::debug_handler]
@@ -94,7 +101,9 @@ async fn get_current_profile(
     State(state): State<AppState>,
     Extension(user): Extension<Claims>,
 ) -> Result<Json<GetProfileResponse>, StatusCode> {
+    println!("calling this function");
     let id = Uuid::from_slice(user.sub.as_bytes()).unwrap();
+    println!("claims: {:?}", user);
     
     let profile_details = sqlx::query_as!(
         GetProfileResponse,
@@ -104,9 +113,10 @@ async fn get_current_profile(
     .fetch_one(&state.db)
     .await
     .map_err(|e| {
-        eprintln!("Error fetching profile details: {}", e);
+        println!("Error fetching profile details: {}", e);
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
+    println!("profile_details: {:?}", profile_details);
     Ok(Json(profile_details))
 }
 
