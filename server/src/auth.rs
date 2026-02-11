@@ -1,4 +1,5 @@
 use crate::routes::AppState;
+use base64::{engine::general_purpose::STANDARD, Engine};
 
 use axum::{
     extract::{Request, State},
@@ -34,6 +35,9 @@ pub async fn auth_middleware(
         .strip_prefix("Bearer ")
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
+    println!("Received token: {} from auth header {}", token, auth_header);
+    println!("JWT Secret: {}", state.env.jwt_secret);
+
     let claims = verify_supabase_token(token, &state.env.jwt_secret)
         .await
         .map_err(|_| StatusCode::UNAUTHORIZED)?;
@@ -51,11 +55,23 @@ async fn verify_supabase_token(
     let mut validation = Validation::new(Algorithm::HS256);
     validation.validate_exp = true;
 
+    // Supabase secret is base64 encoded, decode it first
+    let secret_bytes = STANDARD
+        .decode(jwt_secret)
+        .unwrap_or_else(|e|  {
+            println!("Failed to decode JWT secret: {} \n original secret key = {}", e, jwt_secret);
+            jwt_secret.as_bytes().to_vec()
+        }); // fallback to raw if decode fails
+
     let token_data = decode::<Claims>(
         token,
-        &DecodingKey::from_secret(jwt_secret.as_bytes()),
+        &DecodingKey::from_secret(&secret_bytes),
         &validation,
-    )?;
+    )
+    .map_err(|e| {
+        println!("Token verification error: {}", e);
+        e
+    })?;
 
     Ok(token_data.claims)
 }

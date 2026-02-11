@@ -9,16 +9,16 @@ use axum::extract::{Path, State};
 use axum::http;
 
 use axum::middleware;
+use axum::middleware::from_fn_with_state;
 use axum::{Extension, Json};
 use axum::{Router, http::StatusCode};
 use sqlx::PgPool;
 use sqlx::types::Uuid;
-use tower_http::cors::CorsLayer;
 use utoipa::OpenApi;
 use utoipa_axum::{router::OpenApiRouter, routes};
 use utoipa_scalar::{Scalar, Servable};
 
-use tower_http::cors::{ Any};
+use tower_http::cors::{Any, CorsLayer};
 use hyper::header::HeaderValue;
 
 #[derive(Clone)]
@@ -28,31 +28,24 @@ pub struct AppState {
 }
 
 pub fn router(state: AppState) -> Router {
-    let allowed_origins = [
-        "https://usestudly.com",
-        "https://www.usestudly.com",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "https://studly-test.vercel.app",
-        "http://localhost:3000",
-    ];
-
     let cors = CorsLayer::new()
-        .allow_origin(
-            allowed_origins
-                .into_iter()
-                .map(|origin| HeaderValue::from_static(origin))
-                .collect::<Vec<_>>(),
-        )
-        .allow_methods([
-            http::Method::GET,
-            http::Method::POST,
-            http::Method::PUT,
-            http::Method::DELETE,
-            http::Method::OPTIONS,
-        ])
-        .allow_headers([http::header::AUTHORIZATION, http::header::CONTENT_TYPE])
-        .allow_credentials(true);
+    .allow_origin([
+        "https://usestudly.com".parse::<HeaderValue>().unwrap(),
+        "https://www.usestudly.com".parse::<HeaderValue>().unwrap(),
+        "http://localhost:5173".parse::<HeaderValue>().unwrap(),
+        "http://127.0.0.1:5173".parse::<HeaderValue>().unwrap(),
+        "https://studly-test.vercel.app".parse::<HeaderValue>().unwrap(),
+        "http://localhost:3000".parse::<HeaderValue>().unwrap(),
+    ])
+    .allow_methods([
+        http::Method::GET,
+        http::Method::POST,
+        http::Method::PUT,
+        http::Method::DELETE,
+        http::Method::OPTIONS,
+    ])
+    .allow_headers([http::header::AUTHORIZATION, http::header::CONTENT_TYPE])
+    .allow_credentials(true);
 
 
     let (router, api) = OpenApiRouter::with_openapi(ApiDoc::openapi())
@@ -60,12 +53,9 @@ pub fn router(state: AppState) -> Router {
         .routes(routes!(get_current_profile))
         .routes(routes!(get_open_profile))
         .with_state(state.clone())
-        .layer(cors)
-        .route_layer(axum::middleware::from_fn_with_state(
-            state.clone(),
-             auth_middleware,
-        ))
+        .layer(from_fn_with_state(state.clone(), auth_middleware))
         .fallback(|| async { (StatusCode::UNAUTHORIZED, "UNAUTHORIZED ORIGIN") })
+        .layer(cors)
         .split_for_parts();
 
     let router = router.merge(Scalar::with_url("/scalar", api));
