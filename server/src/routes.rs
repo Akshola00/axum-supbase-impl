@@ -2,6 +2,7 @@ use core::str;
 
 use crate::auth::Claims;
 use crate::auth::auth_middleware;
+use crate::jwt::JwksCache;
 use crate::setup::ApiDoc;
 use crate::setup::Env;
 use crate::types::GetProfileResponse;
@@ -25,6 +26,12 @@ use hyper::header::HeaderValue;
 pub struct AppState {
     pub db: PgPool,
     pub env: Env,
+    pub jwks_cache: JwksCache,
+        pub supabase_url: String,
+
+        pub supabase_anon_key: String,
+
+
 }
 
 pub fn router(state: AppState) -> Router {

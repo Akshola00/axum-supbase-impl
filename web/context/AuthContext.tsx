@@ -46,7 +46,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     session,
     loading,
     signOut: async () => {
-      await supabase.auth.signOut()
+      await supabase.auth.signOut({ scope: 'global' }) // 'global' kills all sessions
+      
+      // Also manually clear localStorage just in case
+      localStorage.clear()
+      
+      // Then redirect to login
+      window.location.href = '/login'
     },
   }
 

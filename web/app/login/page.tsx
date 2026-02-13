@@ -18,10 +18,17 @@ export default function Login() {
     setError(null)
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      })
+      const { data, error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
+
+        if (data.session) {
+          // Decode and log the header to confirm the kid
+          const tokenHeader = JSON.parse(atob(data.session.access_token.split('.')[0]))
+          console.log('New token header:', tokenHeader) // should show kid: c2133865...
+          console.log('Full token:', data.session.access_token)
+        }
 
       if (error) throw error
 
